@@ -6,25 +6,12 @@ import { TrendingUp, Activity, Heart, Award, ShieldAlert, ChevronRight, Calendar
 
 interface BPDashboardProps {
   records: BloodPressureRecord[];
-  selectedParent: string;
-  onSelectParent: (parent: string) => void;
-  parentsList: string[];
 }
 
-export const BPDashboard: React.FC<BPDashboardProps> = ({
-  records,
-  selectedParent,
-  onSelectParent,
-  parentsList,
-}) => {
+export const BPDashboard: React.FC<BPDashboardProps> = ({ records }) => {
   const [timeFilter, setTimeFilter] = React.useState<'week' | 'all'>('week');
-
-  // Filter records for the selected parent and sort chronologically for the chart
-  const sortedParentRecords = React.useMemo(() => {
-    return records
-      .filter((r) => r.parent === selectedParent)
-      .sort((a, b) => parseSpreadsheetDate(a.date).getTime() - parseSpreadsheetDate(b.date).getTime());
-  }, [records, selectedParent]);
+  // Reverse the service order so tied measurements retain the same latest row.
+  const sortedParentRecords = React.useMemo(() => [...records].reverse(), [records]);
 
   // Filter for last 7 calendar days relative to the latest record's date (or all if selected)
   const parentRecords = React.useMemo(() => {
@@ -71,25 +58,8 @@ export const BPDashboard: React.FC<BPDashboardProps> = ({
 
   return (
     <div className="space-y-6">
-      {/* Parent Selector & Time Filter Tabs */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 bg-white p-2 rounded-2xl border border-slate-200 shadow-xs">
-        {/* Left: Parent Select Tabs */}
-        <div className="flex space-x-1 overflow-x-auto pb-1 sm:pb-0 scrollbar-none">
-          {parentsList.map((p) => (
-            <button
-              key={p}
-              onClick={() => onSelectParent(p)}
-              className={`py-2 px-4 rounded-xl text-xs font-semibold whitespace-nowrap transition-all duration-200 cursor-pointer ${
-                selectedParent === p
-                  ? 'bg-rose-500 text-white shadow-md shadow-rose-100 font-bold scale-[1.02]'
-                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
-              }`}
-            >
-              {p}
-            </button>
-          ))}
-        </div>
-
+      <div className="flex flex-wrap items-center justify-between gap-3 bg-white p-3 rounded-2xl border border-slate-200">
+        <h2 className="text-sm font-bold">父親的量測趨勢</h2>
         {/* Right: Time Range Toggle */}
         <div className="flex bg-slate-100 p-1 rounded-xl self-start sm:self-auto">
           <button
@@ -216,9 +186,9 @@ export const BPDashboard: React.FC<BPDashboardProps> = ({
       ) : (
         <div className="bg-white rounded-2xl border border-slate-200 p-8 shadow-xs text-center">
           <ShieldAlert className="w-10 h-10 text-rose-400 mx-auto mb-3" />
-          <h4 className="text-sm font-bold text-slate-700">尚未登錄 {selectedParent} 的血壓數據</h4>
+          <h4 className="text-sm font-bold text-slate-700">尚無血壓數據</h4>
           <p className="text-xs text-slate-500 mt-1 max-w-sm mx-auto">
-            您可以在左側的血壓記錄表單中輸入第一筆數據，系統將會即時同步至 Google Sheets 試算表並繪製趨勢圖。
+            請確認表單回應後重新同步。
           </p>
         </div>
       )}

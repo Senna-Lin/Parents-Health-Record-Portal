@@ -7,7 +7,7 @@ const auth = getAuth(app);
 
 const provider = new GoogleAuthProvider();
 // Request only the Google Sheets scope. Spreadsheet IDs are configured explicitly.
-provider.addScope('https://www.googleapis.com/auth/spreadsheets');
+provider.addScope('https://www.googleapis.com/auth/spreadsheets.readonly');
 
 let isSigningIn = false;
 let cachedAccessToken: string | null = null;
@@ -40,7 +40,7 @@ export const googleSignIn = async (): Promise<{ user: User; accessToken: string 
     const result = await signInWithPopup(auth, provider);
     const credential = GoogleAuthProvider.credentialFromResult(result);
     if (!credential?.accessToken) {
-      throw new Error('無法從 Google 取得 Access Token。請確保已授予雲端硬碟與試算表權限！');
+      throw new Error('無法從 Google 取得 Access Token。請確保已授予試算表唯讀權限！');
     }
 
     cachedAccessToken = credential.accessToken;

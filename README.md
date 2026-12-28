@@ -1,39 +1,15 @@
-<div align="center">
-<img width="1200" height="475" alt="GHBanner" src="https://ai.google.dev/static/site-assets/images/share-ais-513315318.png" />
-</div>
+# 父親血壓監測
 
-# Run and deploy your AI Studio app
+使用 Node.js 24，執行 `npm ci`。在 `.env.local` 設定
+`VITE_FATHER_SPREADSHEET_ID`，值取自父親試算表網址的 /d/ 與 /edit 之間。
+執行 `npm run dev`，使用具有檢視權限的 Google 帳戶登入。
 
-This contains everything you need to run your app locally.
+網站僅以 spreadsheets.readonly 權限讀取「表單回應 2」。
+第一列需包含 Date、Time、Systolic blood pressure、Diastolic blood pressure 和 Heart rate。
+量測時間採試算表顯示的年月日與時間，支援上午、下午及 24 小時制。
+首頁與歷史清單依量測時間由新到舊排列。同一時間的回應以較下方的列優先。
+母親歷史資料留在原試算表。郵件通知由原有 Apps Script 負責。
 
-View your app in AI Studio: https://ai.studio/apps/70e952ef-9128-467a-aa8d-3936b497b292
-
-## Run Locally
-
-**Prerequisites:**  Node.js
-
-
-1. Install dependencies:
-   `npm install`
-2. Set the `GEMINI_API_KEY` in [.env.local](.env.local) to your Gemini API key
-3. Configure the two Google Sheets IDs described below in `.env.local`.
-4. Run the app:
-   `npm run dev`
-
-## Google Sheets setup
-
-1. Create two Google Sheets spreadsheets: one for the father's health records and one for the mother's health records. Existing spreadsheets can also be used; the app preserves the current health-record column format and can add the required `血壓記錄` and `異常通知歷史` tabs when they are missing.
-2. Get each `spreadsheetId` from its URL. For `https://docs.google.com/spreadsheets/d/SPREADSHEET_ID/edit`, copy the value between `/d/` and `/edit`.
-3. Copy `.env.example` to `.env.local` and configure:
-
-   ```env
-   VITE_FATHER_SPREADSHEET_ID=father_spreadsheet_id
-   VITE_MOTHER_SPREADSHEET_ID=mother_spreadsheet_id
-   ```
-
-4. Share both spreadsheets with the same Google account that will sign in to this website, granting edit access so records can be added and deleted.
-5. Restart the development server after changing environment variables. For deployment, configure the same two variables in the build environment before running `npm run build`.
-
-The website requests only the Google Sheets OAuth scope (`https://www.googleapis.com/auth/spreadsheets`). It no longer requests Google Drive or `drive.file` access, and it does not search for or create spreadsheet files through the Drive API.
-
-`VITE_*` values are embedded in the browser build. Spreadsheet IDs are resource identifiers, not credentials; access is still enforced by Google account permissions.
+執行 `npm test` 可離線測試模擬資料。`npm run build` 會先執行 TypeScript 檢查與測試。
+GitHub Pages 透過 main 分支的部署工作流程建置，需設定同名的父親試算表 Secret。
+Vite 會將 ID 嵌入公開的前端檔案。請使用 Google 帳戶權限控管試算表，勿公開表單回應。
