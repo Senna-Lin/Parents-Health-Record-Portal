@@ -47,7 +47,7 @@ export function evaluateBPStatus(systolic: number, diastolic: number): BPStatusD
       textColor: 'text-rose-800',
       iconBgColor: 'bg-rose-100',
       progressColor: 'bg-rose-500',
-      desc: '血壓顯著異常偏高！子女將收到即時通知，請安排長輩諮詢專業心臟血管科醫師。',
+      desc: '血壓顯著異常偏高！請安排長輩諮詢專業心臟血管科醫師。',
     };
   }
   if ((systolic >= 130 && systolic <= 139) || (diastolic >= 80 && diastolic <= 89)) {
