@@ -199,7 +199,7 @@ export const BPDashboard: React.FC<BPDashboardProps> = ({ records }) => {
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between mb-5 gap-2">
             <div>
               <h3 className="text-sm font-bold text-slate-800 font-display">血壓趨勢監測圖表</h3>
-              <p className="text-xs text-slate-500">連續變化的收縮壓與舒張壓曲線對比（最多顯示最新 15 筆）</p>
+              <p className="text-xs text-slate-500">連續變化的收縮壓與舒張壓曲線對比（依所選期間顯示）</p>
             </div>
             <div className="flex items-center space-x-3 text-[10px] font-semibold text-slate-500">
               <span className="flex items-center">

@@ -1,7 +1,7 @@
 import type { BloodPressureRecord } from '../types';
 import { evaluateBPStatus } from './bpHelper';
 
-const sheet = '表單回應 2';
+export class TokenExpired extends Error {}
 const pad = (n: number) => String(n).padStart(2, '0');
 
 // Keep the sheet's wall clock, independent of the viewer's time zone.
@@ -55,19 +55,43 @@ export function parseResponses([header, ...rows]: string[][]) {
   return { records, invalidRows };
 }
 
-export async function fetchFatherRecords(token: string, id: string) {
+async function readSheet(token: string, id: string, sheet: string, columns: string): Promise<string[][]> {
   if (!id) throw new Error('缺少父親試算表 ID。');
-  const range = encodeURIComponent("'" + sheet + "'!A1:Z");
+  const range = encodeURIComponent("'" + sheet + "'!A1:" + columns);
   const url = 'https://sheets.googleapis.com/v4/spreadsheets/' + encodeURIComponent(id)
     + '/values/' + range + '?valueRenderOption=FORMATTED_VALUE';
   const response = await fetch(url, {
     method: 'GET', headers: { Authorization: 'Bearer ' + token },
     cache: 'no-store', signal: AbortSignal.timeout(30000),
   }).catch(() => { throw new Error('連線失敗或逾時，請檢查網路後重試。'); });
-  if (response.status === 401) throw new Error('授權已過期，請登出後重新登入。');
+  if (response.status === 401) throw new TokenExpired('授權已過期，請重新登入。');
   if (response.status === 403) throw new Error('無法讀取，請確認 Google 帳戶的試算表讀取權限。');
-  if (!response.ok) throw new Error('讀取「表單回應 2」失敗（HTTP ' + response.status + '），請核對試算表與分頁。');
+  if (!response.ok) throw new Error('讀取「' + sheet + '」失敗（HTTP ' + response.status + '），請核對試算表與分頁。');
   const payload = await response.json().catch(() => null);
   if (!Array.isArray(payload?.values)) throw new Error('試算表沒有回傳有效資料。');
-  return parseResponses(payload.values);
+  return payload.values;
 }
+
+export async function fetchFatherRecords(token: string, id: string) {
+  return parseResponses(await readSheet(token, id, '表單回應 2', 'Z'));
+}
+
+export async function fetchAlerts(token: string, id: string) {
+  const [headers, ...rows] = await readSheet(token, id, '異常通知歷史', 'I');
+  const required = ['警報ID', '對象', '發送時間', '收縮壓(mmHg)', '舒張壓(mmHg)', '心率(bpm)', '發送狀態', '異常描述'];
+  const indexes = required.map(label => headers?.indexOf(label) ?? -1);
+  if (indexes.includes(-1)) throw new Error('異常通知歷史欄位缺漏。');
+  return rows.flatMap((row, index) => {
+    const [key, parent, time, sys, dia, pulse, status, note] = indexes.map(i => row[i]?.trim() || '');
+    if (parent !== '父親') return [];
+    if (!key || !time) throw new Error('警報紀錄缺少 ID 或時間。');
+    const simulated = /simulat|模擬|測試|test/i.test(status + ' ' + note);
+    return [{
+      id: index + 2, time, sys, dia, pulse,
+      status: simulated ? '模擬紀錄，非寄送證明' : status || '未知',
+      note: simulated ? '' : note,
+    }];
+  }).reverse(); // The legacy log is append-only. Keep the original timestamps verbatim.
+}
+
+export type AlertRows = Awaited<ReturnType<typeof fetchAlerts>>;

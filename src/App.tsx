@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
+import { AIAnalysisCard } from './components/AIAnalysisCard';
 import { Activity } from 'lucide-react';
 import { BPDashboard } from './components/BPDashboard';
 import { RecordsList } from './components/RecordsList';
-import { googleSignIn, initAuth, logout } from './lib/firebaseAuth';
-import { fetchFatherRecords } from './lib/sheetsService';
+import { googleSignIn, watchLogout, logout } from './lib/firebaseAuth';
+import { fetchFatherRecords, fetchAlerts, TokenExpired, type AlertRows } from './lib/sheetsService';
 
 type Snapshot = Awaited<ReturnType<typeof fetchFatherRecords>> & { synced: string };
 const button = 'rounded-xl bg-rose-600 px-4 py-2 text-sm font-bold text-white disabled:opacity-50 cursor-pointer';
@@ -15,26 +16,47 @@ export default function App() {
   const [error, setError] = useState('');
   const [revision, setRevision] = useState(0);
 
+  const [alerts, setAlerts] = useState<AlertRows | null>(null);
+  const [alertError, setAlertError] = useState('');
+
   function clearSession() {
+    setAlerts(null);
+    setAlertError('');
     setToken('');
     setSnapshot(null);
     setBusy(false);
   }
 
-  useEffect(() => initAuth((_, access) => setToken(access), clearSession), []);
+  useEffect(() => watchLogout(clearSession), []);
 
   useEffect(() => {
     if (!token) return;
     let active = true;
     setBusy(true);
     setError('');
-    fetchFatherRecords(token, import.meta.env.VITE_FATHER_SPREADSHEET_ID?.trim())
+    const id = import.meta.env.VITE_FATHER_SPREADSHEET_ID?.trim();
+    setAlertError('');
+    setAlerts(null);
+    function expire(reason: TokenExpired) {
+      active = false;
+      clearSession();
+      setError(reason.message);
+    }
+    fetchAlerts(token, id)
+      .then(data => { if (active) setAlerts(data); })
+      .catch(reason => {
+        if (!active) return;
+        if (reason instanceof TokenExpired) return expire(reason);
+        setAlertError('警報歷史讀取失敗，請重新同步。');
+      });
+    fetchFatherRecords(token, id)
       .then(data => {
         if (active) setSnapshot({ ...data, synced: new Date().toLocaleString('zh-TW', {
           timeZone: 'Asia/Taipei', hour12: false,
         }) });
       })
       .catch(reason => {
+        if (active && reason instanceof TokenExpired) return expire(reason);
         if (active) setError(reason instanceof Error ? reason.message : '同步失敗，請重試。');
       })
       .finally(() => { if (active) setBusy(false); });
@@ -45,11 +67,12 @@ export default function App() {
     setError('');
     setBusy(true);
     try {
-      const result = await googleSignIn();
-      if (!result) throw new Error();
-      setToken(result.accessToken);
-    } catch {
-      setError('登入未完成，請允許彈出視窗並授予試算表唯讀權限。');
+      setToken(await googleSignIn());
+    } catch (reason) {
+      const code = (reason as { code?: string }).code;
+      setError(code === 'auth/unauthorized-domain' ? '此網域未獲 Firebase 授權。'
+        : code === 'auth/popup-closed-by-user' ? '登入已取消，可重新登入。'
+        : '登入未完成，請允許彈出視窗並授予試算表唯讀權限。');
       setBusy(false);
     }
   }
@@ -57,10 +80,13 @@ export default function App() {
   async function signOut() {
     setError('');
     clearSession();
+    setBusy(true);
     try {
       await logout();
     } catch {
       setError('Google 登出失敗，請重新整理頁面。');
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -95,8 +121,9 @@ export default function App() {
       </section>
       {snapshot && <>
         <BPDashboard records={snapshot.records} />
-        <RecordsList records={snapshot.records} />
+        {!busy && !error && <AIAnalysisCard records={snapshot.records} />}
       </>}
+      {token && <RecordsList records={snapshot?.records ?? []} alerts={alerts} alertError={alertError} />}
       <footer className="text-sm text-slate-600">郵件警報由既有 Apps Script 處理。本站不寄信，也無法確認寄送結果。</footer>
     </main>
   );
